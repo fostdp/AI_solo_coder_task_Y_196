@@ -1,0 +1,14 @@
+{
+  "name": "nn-visualizer",
+  "version": "1.0.0",
+  "description": "Artificial Neural Network Training Visualization Simulation",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "sql.js": "^1.10.3"
+  }
+}

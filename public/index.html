@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>神经网络训练可视化模拟</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:#080c18;color:#e0e6f0;overflow:hidden;height:100vh}
+.header{background:linear-gradient(135deg,#0b0f20 0%,#111833 100%);border-bottom:1px solid rgba(99,140,255,0.12);padding:8px 20px;display:flex;align-items:center;gap:14px;height:44px}
+.header h1{font-size:16px;font-weight:700;background:linear-gradient(90deg,#638cff,#a78bfa,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.header .sub{font-size:10px;color:#5a6a88;margin-left:4px}
+.header .tabs{display:flex;gap:3px;margin-left:auto}
+.tab-btn{padding:4px 14px;border:1px solid rgba(99,140,255,0.15);border-radius:4px;background:transparent;color:#7a8aaa;font-size:11px;cursor:pointer;transition:all .15s}
+.tab-btn:hover{color:#e0e6f0;border-color:rgba(99,140,255,0.3)}
+.tab-btn.active{background:rgba(99,140,255,0.12);color:#638cff;border-color:rgba(99,140,255,0.3)}
+.layout{display:grid;grid-template-columns:260px 1fr;height:calc(100vh - 44px)}
+.sidebar{background:#0b0f20;border-right:1px solid rgba(99,140,255,0.08);padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:#1a2340 transparent}
+.sidebar::-webkit-scrollbar{width:4px}
+.sidebar::-webkit-scrollbar-thumb{background:#1a2340;border-radius:2px}
+.pnl{background:rgba(16,22,42,0.9);border:1px solid rgba(99,140,255,0.08);border-radius:7px;padding:10px}
+.pnl-t{font-size:9px;font-weight:700;color:#638cff;text-transform:uppercase;letter-spacing:1.2px;margin-bottom:8px;display:flex;align-items:center;gap:5px}
+.cg{margin-bottom:8px}.cg:last-child{margin-bottom:0}
+.cl{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#7a8aaa;margin-bottom:4px}
+.cv{color:#a78bfa;font-weight:700;font-variant-numeric:tabular-nums;font-size:10px}
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:2px;background:#141c35;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#638cff,#a78bfa);cursor:pointer;box-shadow:0 0 5px rgba(99,140,255,0.5)}
+select,input[type=text]{width:100%;background:#141c35;border:1px solid rgba(99,140,255,0.15);color:#e0e6f0;padding:4px 6px;border-radius:4px;font-size:10px;outline:none}
+select:focus,input[type=text]:focus{border-color:#638cff}
+.br{display:flex;gap:5px;flex-wrap:wrap}
+.btn{flex:1;min-width:50px;padding:6px 6px;border:none;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;transition:all .15s;text-align:center}
+.btn:active{transform:scale(.95)}
+.btn-go{background:linear-gradient(135deg,#34d399,#10b981);color:#fff}.btn-go:hover{filter:brightness(1.15)}
+.btn-stop{background:linear-gradient(135deg,#f472b6,#ec4899);color:#fff}.btn-stop:hover{filter:brightness(1.15)}
+.btn-step{background:linear-gradient(135deg,#638cff,#4f6fd6);color:#fff}.btn-step:hover{filter:brightness(1.15)}
+.btn-save{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a1a2e}.btn-save:hover{filter:brightness(1.15)}
+.btn-rst{background:#141c35;color:#7a8aaa;border:1px solid rgba(99,140,255,0.15)}.btn-rst:hover{color:#e0e6f0;background:#1a2545}
+.btn-search{background:linear-gradient(135deg,#818cf8,#6366f1);color:#fff}.btn-search:hover{filter:brightness(1.15)}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.sc{background:rgba(20,28,53,0.7);border-radius:4px;padding:5px;text-align:center}
+.sc .sv{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+.sc .sl{font-size:8px;color:#5a6a88;margin-top:1px}
+.s-loss .sv{color:#f472b6}.s-ep .sv{color:#638cff}.s-acc .sv{color:#34d399}.s-mom .sv{color:#818cf8}
+.main-area{display:flex;flex-direction:column;overflow:hidden}
+.tab-content{flex:1;overflow:hidden;display:none}.tab-content.active{display:block}
+.carea{display:grid;grid-template-columns:1fr 1fr;grid-rows:1fr 170px;gap:6px;padding:6px;height:100%}
+.cpan{background:rgba(14,20,38,0.6);border:1px solid rgba(99,140,255,0.06);border-radius:7px;overflow:hidden;position:relative}
+.cpan canvas{width:100%;height:100%;display:block}
+.clbl{position:absolute;top:5px;left:7px;font-size:9px;font-weight:700;color:rgba(99,140,255,0.5);text-transform:uppercase;letter-spacing:.5px;pointer-events:none}
+.loss-pan{grid-column:1/3}
+.slist{max-height:140px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#1a2340 transparent}
+.slist::-webkit-scrollbar{width:3px}.slist::-webkit-scrollbar-thumb{background:#1a2340;border-radius:2px}
+.sitem{background:rgba(20,28,53,0.5);border-radius:4px;padding:5px 7px;margin-bottom:3px;cursor:pointer;transition:all .15s;border:1px solid transparent;display:flex;align-items:center;gap:5px}
+.sitem:hover{border-color:rgba(99,140,255,0.25);background:rgba(20,28,53,0.8)}
+.sitem .sn{font-size:10px;font-weight:600;color:#e0e6f0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sitem .sm{font-size:8px;color:#5a6a88;white-space:nowrap}
+.sitem .sd{background:none;border:none;color:#f472b6;cursor:pointer;font-size:10px;padding:0 2px;opacity:.6}.sitem .sd:hover{opacity:1}
+.sc-check{width:12px;height:12px;border:1px solid rgba(99,140,255,0.3);border-radius:2px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:8px}
+.sc-check.checked{background:#638cff;border-color:#638cff;color:#fff}
+.arch-editor{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+.arch-layer{display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(20,28,53,0.7);border:1px solid rgba(99,140,255,0.15);border-radius:5px;padding:4px 6px;cursor:pointer;min-width:36px;position:relative;transition:all .15s}
+.arch-layer:hover{border-color:#638cff;transform:translateY(-1px)}
+.arch-layer .al-name{font-size:7px;color:#5a6a88;text-transform:uppercase}
+.arch-layer .al-val{font-size:12px;font-weight:700;color:#a78bfa}
+.arch-layer .al-act{font-size:7px;color:#638cff}
+.arch-layer .al-del{position:absolute;top:-5px;right:-5px;width:14px;height:14px;border-radius:50%;background:#f472b6;color:#fff;font-size:8px;display:none;align-items:center;justify-content:center;cursor:pointer;line-height:1}
+.arch-layer:hover .al-del{display:flex}
+.arch-layer.input-layer{border-color:rgba(99,140,255,0.3)}.arch-layer.output-layer{border-color:rgba(52,211,153,0.3)}
+.arch-add{width:22px;height:40px;border:1px dashed rgba(99,140,255,0.2);border-radius:5px;display:flex;align-items:center;justify-content:center;color:#5a6a88;font-size:14px;cursor:pointer;transition:all .15s}
+.arch-add:hover{border-color:#638cff;color:#638cff}
+.arch-arrow{color:rgba(99,140,255,0.2);font-size:10px}
+.compare-area{display:grid;grid-template-columns:1fr 260px;height:100%;gap:6px;padding:6px}
+.compare-chart{background:rgba(14,20,38,0.6);border:1px solid rgba(99,140,255,0.06);border-radius:7px;overflow:hidden;position:relative}
+.compare-chart canvas{width:100%;height:100%;display:block}
+.compare-sessions{background:rgba(14,20,38,0.6);border:1px solid rgba(99,140,255,0.06);border-radius:7px;padding:8px;overflow-y:auto}
+.cs-title{font-size:9px;font-weight:700;color:#638cff;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.cs-item{display:flex;align-items:center;gap:5px;padding:4px 5px;border-radius:4px;margin-bottom:3px;font-size:10px;cursor:pointer;transition:all .15s;border:1px solid transparent}
+.cs-item:hover{background:rgba(20,28,53,0.5);border-color:rgba(99,140,255,0.15)}
+.cs-item.selected{background:rgba(99,140,255,0.08);border-color:rgba(99,140,255,0.25)}
+.cs-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.cs-name{font-size:9px;color:#e0e6f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-meta{font-size:8px;color:#5a6a88}
+.search-area{display:grid;grid-template-columns:280px 1fr;height:100%;gap:6px;padding:6px}
+.search-config{background:rgba(14,20,38,0.6);border:1px solid rgba(99,140,255,0.06);border-radius:7px;padding:10px;overflow-y:auto}
+.search-results{background:rgba(14,20,38,0.6);border:1px solid rgba(99,140,255,0.06);border-radius:7px;overflow:hidden;position:relative}
+.search-results canvas{width:100%;height:100%;display:block}
+.sr-item{background:rgba(20,28,53,0.5);border-radius:4px;padding:6px 8px;margin-bottom:4px;border:1px solid transparent}
+.sr-item.best{border-color:rgba(52,211,153,0.4)}
+.sr-config{font-size:9px;color:#7a8aaa}
+.sr-loss{font-size:11px;font-weight:700;color:#f472b6}
+.sr-label{font-size:8px;color:#34d399;font-weight:700}
+.worker-badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:8px;font-weight:700;margin-left:6px}
+.worker-badge.running{background:rgba(52,211,153,0.15);color:#34d399}
+.worker-badge.stopped{background:rgba(99,140,255,0.1);color:#5a6a88}
+.empty-msg{text-align:center;color:#5a6a88;font-size:9px;padding:8px}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>🧠 神经网络训练可视化</h1>
+  <span class="sub">Neural Network Training Visualization</span>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="train" onclick="switchTab('train',this)">🏋️ 训练</button>
+    <button class="tab-btn" data-tab="compare" onclick="switchTab('compare',this)">📊 对比</button>
+    <button class="tab-btn" data-tab="search" onclick="switchTab('search',this)">🔍 搜索</button>
+  </div>
+</div>
+<div class="layout">
+  <div class="sidebar">
+    <div class="pnl">
+      <div class="pnl-t">🏗️ 网络结构编辑器</div>
+      <div class="arch-editor" id="archEditor"></div>
+      <div class="br" style="margin-top:4px">
+        <button class="btn btn-step" style="font-size:9px" onclick="addArchLayer()">+ 添加层</button>
+        <button class="btn btn-rst" style="font-size:9px" onclick="applyArch()">✓ 应用</button>
+      </div>
+    </div>
+    <div class="pnl">
+      <div class="pnl-t">⚙️ 超参数 <span class="worker-badge" id="workerBadge">stopped</span></div>
+      <div class="cg"><div class="cl"><span>学习率</span><span class="cv" id="vLR">0.030</span></div><input type="range" id="sLR" min="0.001" max="0.5" step="0.001" value="0.03"></div>
+      <div class="cg"><div class="cl"><span>动量系数</span><span class="cv" id="vMom">0.00</span></div><input type="range" id="sMom" min="0" max="0.99" step="0.01" value="0"></div>
+      <div class="cg"><div class="cl"><span>训练速度 Steps/Frame</span><span class="cv" id="vSP">5</span></div><input type="range" id="sSP" min="1" max="30" step="1" value="5"></div>
+      <div class="cg"><div class="cl"><span>数据集</span></div><select id="selDS"><option value="circle">⭕ 圆形</option><option value="xor">✕ 异或</option><option value="spiral">🌀 螺旋</option><option value="moon">🌙 月牙</option></select></div>
+      <div class="cg"><div class="cl"><span>数据量</span><span class="cv" id="vDS">200</span></div><input type="range" id="sDS" min="50" max="500" step="10" value="200"></div>
+      <div class="cg"><div class="cl"><span>激活函数</span></div><select id="selAct"><option value="relu">ReLU</option><option value="tanh">Tanh</option><option value="sigmoid">Sigmoid</option></select></div>
+      <div class="cg"><div class="cl"><span>损失函数</span></div><select id="selLoss"><option value="bce">交叉熵 BCE</option><option value="mse">均方误差 MSE</option></select></div>
+    </div>
+    <div class="pnl">
+      <div class="pnl-t">🎮 训练控制</div>
+      <div class="br" style="margin-bottom:5px"><button class="btn btn-go" id="btnTrain" onclick="toggleTrain()">▶ 训练</button><button class="btn btn-rst" onclick="resetNet()">↺ 重置</button></div>
+      <div class="br"><button class="btn btn-step" onclick="stepOnce()">⏭ 单步</button><button class="btn btn-save" onclick="saveSess()">💾 保存</button></div>
+    </div>
+    <div class="pnl">
+      <div class="pnl-t">📊 训练状态</div>
+      <div class="sg">
+        <div class="sc s-ep"><div class="sv" id="stEp">0</div><div class="sl">Epoch</div></div>
+        <div class="sc s-loss"><div class="sv" id="stLoss">—</div><div class="sl">Loss</div></div>
+        <div class="sc s-acc"><div class="sv" id="stAcc">—</div><div class="sl">Accuracy</div></div>
+        <div class="sc s-mom"><div class="sv" id="stMom">0.00</div><div class="sl">Momentum</div></div>
+      </div>
+      <div id="diagInfo" style="margin-top:5px;font-size:8px;color:#5a6a88;line-height:1.4"></div>
+    </div>
+    <div class="pnl">
+      <div class="pnl-t">📁 训练记录 <span style="font-size:8px;color:#5a6a88">(勾选对比)</span></div>
+      <div class="slist" id="sessList"><div class="empty-msg">暂无保存记录</div></div>
+    </div>
+  </div>
+  <div class="main-area">
+    <div class="tab-content active" id="tab-train">
+      <div class="carea">
+        <div class="cpan"><div class="clbl">网络结构</div><canvas id="cvNet"></canvas></div>
+        <div class="cpan"><div class="clbl">决策边界</div><canvas id="cvBound"></canvas></div>
+        <div class="cpan loss-pan"><div class="clbl">损失曲线</div><canvas id="cvLoss"></canvas></div>
+      </div>
+    </div>
+    <div class="tab-content" id="tab-compare">
+      <div class="compare-area">
+        <div class="compare-chart"><div class="clbl">多实验损失曲线对比</div><canvas id="cvCompare"></canvas></div>
+        <div class="compare-sessions">
+          <div class="cs-title">选择实验</div>
+          <div id="compareList"></div>
+          <div style="margin-top:8px"><button class="btn btn-search" style="width:100%;font-size:10px" onclick="loadCompareCurves()">📊 加载对比曲线</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="tab-content" id="tab-search">
+      <div class="search-area">
+        <div class="search-config">
+          <div class="pnl-t">🔍 超参数搜索配置</div>
+          <div class="cg"><div class="cl"><span>学习率候选</span></div><input type="text" id="searchLR" value="0.001,0.01,0.03,0.1"></div>
+          <div class="cg"><div class="cl"><span>动量候选</span></div><input type="text" id="searchMom" value="0,0.3,0.5,0.9"></div>
+          <div class="cg"><div class="cl"><span>网络结构候选</span></div><input type="text" id="searchArch" value="2-6-6-1,2-8-8-1,2-6-6-6-1"></div>
+          <div class="cg"><div class="cl"><span>搜索轮数</span><span class="cv" id="vSearchEp">100</span></div><input type="range" id="sSearchEp" min="50" max="500" step="50" value="100"></div>
+          <div class="cg"><div class="cl"><span>数据集</span></div><select id="searchDS"><option value="circle">圆形</option><option value="xor">异或</option><option value="spiral">螺旋</option><option value="moon">月牙</option></select></div>
+          <div class="br" style="margin-top:8px"><button class="btn btn-search" style="flex:1" onclick="startSearch()">🚀 开始搜索</button></div>
+          <div id="searchStatus" style="margin-top:8px;font-size:9px;color:#5a6a88"></div>
+          <div id="searchHistory" style="margin-top:8px"></div>
+        </div>
+        <div class="search-results"><div class="clbl">搜索结果</div><canvas id="cvSearch"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
